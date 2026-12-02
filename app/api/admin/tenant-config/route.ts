@@ -32,12 +32,39 @@ export async function PUT(request: Request) {
 
   const body = await request.json();
 
-  const updatedTenant = await updateTenantConfig(user.negocioId, {
+  let origenesPermitidos: string[] | undefined;
+  if (Array.isArray(body.origenesPermitidos)) {
+    origenesPermitidos = body.origenesPermitidos
+      .map((item: unknown) => (typeof item === "string" ? item.trim().replace(/\/+$/, "") : ""))
+      .filter(Boolean);
+  } else if (typeof body.origenesPermitidos === "string") {
+    origenesPermitidos = body.origenesPermitidos
+      .split(",")
+      .map((item: string) => item.trim().replace(/\/+$/, ""))
+      .filter(Boolean);
+  } else if (body.origenesPermitidos === null) {
+    origenesPermitidos = [];
+  }
+
+  const rawPatch = {
     nombre: typeof body.nombre === "string" ? body.nombre.trim() : undefined,
     slugAgendamiento:
       typeof body.slugAgendamiento === "string"
         ? body.slugAgendamiento.trim().toLowerCase()
         : undefined,
+    dominioPersonalizado:
+      body.dominioPersonalizado === null
+        ? null
+        : typeof body.dominioPersonalizado === "string"
+          ? body.dominioPersonalizado.trim().toLowerCase() || null
+          : undefined,
+    sitioWebUrl:
+      body.sitioWebUrl === null
+        ? null
+        : typeof body.sitioWebUrl === "string"
+          ? body.sitioWebUrl.trim().replace(/\/+$/, "") || null
+          : undefined,
+    origenesPermitidos,
     emailNotificaciones:
       typeof body.emailNotificaciones === "string"
         ? body.emailNotificaciones.trim()
@@ -62,8 +89,19 @@ export async function PUT(request: Request) {
       typeof body.colorPrimario === "string" ? body.colorPrimario.trim() : undefined,
     colorSecundario:
       typeof body.colorSecundario === "string" ? body.colorSecundario.trim() : undefined,
-    logoUrl: typeof body.logoUrl === "string" ? body.logoUrl.trim() || null : undefined,
-  });
+    logoUrl:
+      body.logoUrl === null
+        ? null
+        : typeof body.logoUrl === "string"
+          ? body.logoUrl.trim() || null
+          : undefined,
+  };
+
+  const patch = Object.fromEntries(
+    Object.entries(rawPatch).filter(([, value]) => value !== undefined)
+  ) as Parameters<typeof updateTenantConfig>[1];
+
+  const updatedTenant = await updateTenantConfig(user.negocioId, patch);
 
   let paymentMethods: PaymentMethodDTO[] | undefined;
   if (Array.isArray(body.paymentMethods)) {

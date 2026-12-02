@@ -101,22 +101,33 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[#F6F0EA]/12 bg-[#14100E]/70 p-6 space-y-3">
-          <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-[#E89B75]">
-            Endpoints Headless API (CORS habilitado)
-          </h2>
+        <section className="rounded-2xl border border-[#F6F0EA]/12 bg-[#14100E]/70 p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-mono text-xs uppercase tracking-[0.16em] text-[#E89B75]">
+              Endpoints Headless API (CORS habilitado)
+            </h2>
+            <span className="font-mono text-[11px] px-2.5 py-1 rounded-full bg-[#0A0807] border border-[#F6F0EA]/14 text-[#E7D4C7]/85">
+              Portal público: /[tenant]/agendar
+            </span>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 font-mono text-xs text-[#E7D4C7]/85">
             <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
-              GET /api/tenant/[slug]/config
+              GET /api/tenant/resolve?tenant=[tenant]
             </div>
             <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
-              GET /api/tenant/[slug]/services
+              GET /api/tenant/[tenant]/config
             </div>
             <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
-              GET /api/tenant/[slug]/availability?date=YYYY-MM-DD&amp;serviceId=...
+              GET /api/tenant/[tenant]/services
             </div>
             <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
-              POST /api/tenant/[slug]/bookings
+              GET /api/tenant/[tenant]/availability?date=YYYY-MM-DD&amp;serviceId=...
+            </div>
+            <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
+              POST /api/tenant/[tenant]/bookings
+            </div>
+            <div className="p-3 rounded-xl bg-[#0A0807] border border-[#F6F0EA]/10">
+              GET /api/tenant/[tenant]/bookings/[trackingCode]
             </div>
           </div>
         </section>

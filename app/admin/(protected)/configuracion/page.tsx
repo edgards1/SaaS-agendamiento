@@ -4,8 +4,14 @@ import { useEffect, useState } from "react";
 import { Check, Plus, Save, Trash2 } from "lucide-react";
 import type { PaymentMethodDTO, TenantConfig, ThemePreset } from "@/lib/types/domain";
 
+type EditableTenantConfig = TenantConfig & {
+  sitioWebUrl?: string | null;
+  origenesPermitidos?: string[] | null;
+};
+
 export default function AdminConfigPage() {
-  const [tenant, setTenant] = useState<TenantConfig | null>(null);
+  const [tenant, setTenant] = useState<EditableTenantConfig | null>(null);
+  const [origenesText, setOrigenesText] = useState("");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodDTO[]>([]);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -15,7 +21,12 @@ export default function AdminConfigPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) {
-          setTenant(data.tenant);
+          const loadedTenant = data.tenant as EditableTenantConfig;
+          setTenant(loadedTenant);
+          const origins = Array.isArray(loadedTenant.origenesPermitidos)
+            ? loadedTenant.origenesPermitidos
+            : [];
+          setOrigenesText(origins.join(", "));
           setPaymentMethods(data.paymentMethods ?? []);
         }
       });
@@ -27,12 +38,31 @@ export default function AdminConfigPage() {
     setSaving(true);
     setSaved(false);
     try {
+      const origenesPermitidos = origenesText
+        .split(",")
+        .map((item) => item.trim().replace(/\/+$/, ""))
+        .filter(Boolean);
+
       const res = await fetch("/api/admin/tenant-config", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...tenant, paymentMethods }),
+        body: JSON.stringify({
+          ...tenant,
+          dominioPersonalizado: tenant.dominioPersonalizado?.trim() || null,
+          sitioWebUrl: tenant.sitioWebUrl?.trim() || null,
+          origenesPermitidos,
+          paymentMethods,
+        }),
       });
       if (res.ok) {
+        const payload = await res.json();
+        if (payload?.tenant) {
+          const nextTenant = payload.tenant as EditableTenantConfig;
+          setTenant(nextTenant);
+          if (Array.isArray(nextTenant.origenesPermitidos)) {
+            setOrigenesText(nextTenant.origenesPermitidos.join(", "));
+          }
+        }
         setSaved(true);
         setTimeout(() => setSaved(false), 3000);
       }
@@ -158,6 +188,59 @@ export default function AdminConfigPage() {
             value={tenant.politicaCancelacion}
             onChange={(e) => setTenant({ ...tenant, politicaCancelacion: e.target.value })}
             className={`${inputClass} h-auto py-2.5`}
+          />
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-[#F6F0EA]/14 bg-[#14100E] p-6 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold">Dominio, Landing e Integración CORS</h2>
+          <p className="text-xs text-[#E7D4C7]/65 mt-1">
+            Configura el dominio y los orígenes autorizados para que tu sitio web consuma{" "}
+            <span className="font-mono text-[#E89B75]">/api/tenant/{tenant.slugAgendamiento}/*</span>{" "}
+            y <span className="font-mono text-[#E89B75]">/api/tenant/resolve</span>.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs text-[#E7D4C7]/80 mb-1.5">
+              Dominio personalizado
+            </label>
+            <input
+              type="text"
+              placeholder="ej. ferherrera.com"
+              value={tenant.dominioPersonalizado ?? ""}
+              onChange={(e) =>
+                setTenant({ ...tenant, dominioPersonalizado: e.target.value })
+              }
+              className={`${inputClass} font-mono`}
+            />
+          </div>
+          <div>
+            <label className="block text-xs text-[#E7D4C7]/80 mb-1.5">
+              URL del sitio web de la landing
+            </label>
+            <input
+              type="url"
+              placeholder="ej. https://ferherrera.com"
+              value={tenant.sitioWebUrl ?? ""}
+              onChange={(e) => setTenant({ ...tenant, sitioWebUrl: e.target.value })}
+              className={`${inputClass} font-mono`}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[#E7D4C7]/80 mb-1.5">
+            Orígenes CORS permitidos (separados por coma)
+          </label>
+          <input
+            type="text"
+            placeholder="https://ferherrera.com, https://www.ferherrera.com"
+            value={origenesText}
+            onChange={(e) => setOrigenesText(e.target.value)}
+            className={`${inputClass} font-mono`}
           />
         </div>
       </section>

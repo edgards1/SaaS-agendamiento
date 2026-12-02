@@ -41,6 +41,12 @@ function WizardInner() {
   const StepComponent = STEPS[currentStep];
   const isSuccess = currentStep === 5;
   const progress = Math.min((currentStep + 1) / STEP_LABELS.length, 1);
+  const tenantSiteUrl = (
+    bootstrap.tenant as { sitioWebUrl?: string | null }
+  ).sitioWebUrl?.trim();
+  const returnHref = tenantSiteUrl || "/";
+  const isExternalReturn = /^https?:\/\//i.test(returnHref);
+  const returnLabel = tenantSiteUrl ? "Volver al sitio" : "Inicio";
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -52,13 +58,23 @@ function WizardInner() {
       <header className={`sticky top-0 z-40 backdrop-blur-md ${theme.header}`}>
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-[72px] flex items-center justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0">
-            <Link
-              href="/"
-              className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} hover:${theme.ink} shrink-0`}
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Inicio</span>
-            </Link>
+            {isExternalReturn ? (
+              <a
+                href={returnHref}
+                className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} hover:${theme.ink} shrink-0`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{returnLabel}</span>
+              </a>
+            ) : (
+              <Link
+                href={returnHref}
+                className={`inline-flex items-center gap-1.5 text-xs ${theme.muted} hover:${theme.ink} shrink-0`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{returnLabel}</span>
+              </Link>
+            )}
             <span className={`font-semibold text-sm sm:text-base truncate ${theme.ink}`}>
               {bootstrap.tenant.nombre}
             </span>
