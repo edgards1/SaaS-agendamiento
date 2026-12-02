@@ -10,6 +10,8 @@ export interface BusinessAttributes {
   slug: string;
   slugAgendamiento: string;
   dominioPersonalizado: string | null;
+  sitioWebUrl: string | null;
+  origenesPermitidos: string[] | null;
   zonaHoraria: string;
   emailNotificaciones: string;
   telefonoWhatsapp: string;
@@ -29,6 +31,8 @@ export interface BusinessCreationAttributes
     BusinessAttributes,
     | "id"
     | "dominioPersonalizado"
+    | "sitioWebUrl"
+    | "origenesPermitidos"
     | "zonaHoraria"
     | "tiempoBuffer"
     | "logoUrl"
@@ -48,6 +52,8 @@ export class Business
   declare slug: string;
   declare slugAgendamiento: string;
   declare dominioPersonalizado: string | null;
+  declare sitioWebUrl: string | null;
+  declare origenesPermitidos: string[] | null;
   declare zonaHoraria: string;
   declare emailNotificaciones: string;
   declare telefonoWhatsapp: string;
@@ -310,8 +316,9 @@ export interface AppointmentAttributes {
   servicioNombre: string;
   servicioPrecio: number;
   servicioCategoria: string;
+  servicioDuracion?: string | null;
   servicioDuracionMinutos: number;
-  complementos: string[];
+  complementos: string[] | null;
   tipoUbicacion: LocationType;
   direccion: string | null;
   referencia: string | null;
@@ -335,6 +342,7 @@ export interface AppointmentCreationAttributes
     AppointmentAttributes,
     | "id"
     | "servicioId"
+    | "servicioDuracion"
     | "complementos"
     | "direccion"
     | "referencia"
@@ -356,8 +364,9 @@ export class Appointment
   declare servicioNombre: string;
   declare servicioPrecio: number;
   declare servicioCategoria: string;
+  declare servicioDuracion: string | null;
   declare servicioDuracionMinutos: number;
-  declare complementos: string[];
+  declare complementos: string[] | null;
   declare tipoUbicacion: LocationType;
   declare direccion: string | null;
   declare referencia: string | null;
@@ -390,6 +399,8 @@ export function initModels(sequelize: Sequelize): void {
       slug: { type: DataTypes.STRING(100), allowNull: false, unique: true },
       slugAgendamiento: { type: DataTypes.STRING(100), allowNull: false, unique: true, field: "slug_agendamiento" },
       dominioPersonalizado: { type: DataTypes.STRING(255), allowNull: true, unique: true, field: "dominio_personalizado" },
+      sitioWebUrl: { type: DataTypes.STRING(255), allowNull: true, field: "sitio_web_url" },
+      origenesPermitidos: { type: DataTypes.JSON, allowNull: true, defaultValue: [], field: "origenes_permitidos" },
       zonaHoraria: { type: DataTypes.STRING(50), allowNull: false, defaultValue: "America/Guayaquil", field: "zona_horaria" },
       emailNotificaciones: { type: DataTypes.STRING(255), allowNull: false, field: "email_notificaciones" },
       telefonoWhatsapp: { type: DataTypes.STRING(25), allowNull: false, field: "telefono_whatsapp" },
@@ -453,7 +464,7 @@ export function initModels(sequelize: Sequelize): void {
       porcentajeAnticipo: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 50, field: "porcentaje_anticipo" },
       disponibleDomicilio: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, field: "disponible_domicilio" },
       disponibleEstudio: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true, field: "disponible_estudio" },
-      incluye: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+      incluye: { type: DataTypes.JSON, allowNull: true, defaultValue: [] },
       activo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       orden: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
       redirigeWhatsapp: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false, field: "redirige_whatsapp" },
@@ -512,8 +523,9 @@ export function initModels(sequelize: Sequelize): void {
       servicioNombre: { type: DataTypes.STRING(255), allowNull: false, field: "servicio_nombre" },
       servicioPrecio: { type: DataTypes.DECIMAL(10, 2), allowNull: false, field: "servicio_precio" },
       servicioCategoria: { type: DataTypes.STRING(60), allowNull: false, field: "servicio_categoria" },
+      servicioDuracion: { type: DataTypes.STRING(20), allowNull: true, defaultValue: "90 min", field: "servicio_duracion" },
       servicioDuracionMinutos: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 90, field: "servicio_duracion_minutos" },
-      complementos: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+      complementos: { type: DataTypes.JSON, allowNull: true, defaultValue: [] },
       tipoUbicacion: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "studio", field: "tipo_ubicacion" },
       direccion: { type: DataTypes.TEXT, allowNull: true },
       referencia: { type: DataTypes.STRING(255), allowNull: true },

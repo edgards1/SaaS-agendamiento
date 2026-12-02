@@ -3,11 +3,11 @@
 -- Compatible con MySQL 8+ (utf8mb4)
 -- =============================================================================
 
-CREATE DATABASE IF NOT EXISTS agendamiento_saas
+CREATE DATABASE IF NOT EXISTS agendamiento_beauty
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE agendamiento_saas;
+USE agendamiento_beauty;
 
 CREATE TABLE IF NOT EXISTS negocios (
   id CHAR(36) NOT NULL PRIMARY KEY,
@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS negocios (
   slug VARCHAR(100) NOT NULL UNIQUE,
   slug_agendamiento VARCHAR(100) NOT NULL UNIQUE,
   dominio_personalizado VARCHAR(255) NULL UNIQUE,
+  sitio_web_url VARCHAR(255) NULL,
+  origenes_permitidos JSON NULL,
   zona_horaria VARCHAR(50) NOT NULL DEFAULT 'America/Guayaquil',
   email_notificaciones VARCHAR(255) NOT NULL,
   telefono_whatsapp VARCHAR(25) NOT NULL,
@@ -145,8 +147,9 @@ CREATE TABLE IF NOT EXISTS citas (
   servicio_nombre VARCHAR(255) NOT NULL,
   servicio_precio DECIMAL(10,2) NOT NULL,
   servicio_categoria VARCHAR(60) NOT NULL,
+  servicio_duracion VARCHAR(20) NULL DEFAULT '90 min',
   servicio_duracion_minutos INT NOT NULL DEFAULT 90,
-  complementos JSON NOT NULL,
+  complementos JSON NULL,
   tipo_ubicacion VARCHAR(20) NOT NULL DEFAULT 'studio',
   direccion TEXT NULL,
   referencia VARCHAR(255) NULL,
