@@ -1,19 +1,37 @@
+import { findTenantBySlug } from "@/lib/database/store";
 import { createBookingSchema } from "@/lib/validations/booking.validation";
 import { createTenantBooking, DomainError } from "@/lib/services/booking.service";
-import { corsJson, handleCorsPreflight } from "@/lib/utils/cors";
+import {
+  corsJson,
+  getTenantAllowedOrigins,
+  handleCorsPreflight,
+} from "@/lib/utils/cors";
 
 export const dynamic = "force-dynamic";
 
-export async function OPTIONS(request: Request) {
-  return handleCorsPreflight(request);
+export async function OPTIONS(
+  request: Request,
+  { params }: { params: Promise<{ tenant: string }> }
+) {
+  try {
+    const { tenant: tenantParam } = await params;
+    const tenant = await findTenantBySlug(tenantParam);
+    return handleCorsPreflight(request, getTenantAllowedOrigins(tenant));
+  } catch {
+    return handleCorsPreflight(request);
+  }
 }
 
 export async function POST(
   request: Request,
-  { params }: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ tenant: string }> }
 ) {
+  let allowedOrigins: string[] | undefined;
   try {
-    const { slug } = await params;
+    const { tenant: tenantParam } = await params;
+    const tenant = await findTenantBySlug(tenantParam);
+    allowedOrigins = getTenantAllowedOrigins(tenant);
+
     const rawBody = await request.json();
     const parsed = createBookingSchema.safeParse(rawBody);
 
@@ -25,12 +43,13 @@ export async function POST(
           error: firstIssue?.message || "Datos de reserva inválidos",
           issues: parsed.error.issues,
         },
-        { status: 400 }
+        { status: 400 },
+        allowedOrigins
       );
     }
 
     const result = await createTenantBooking({
-      slug,
+      slug: tenantParam,
       input: parsed.data,
     });
 
@@ -49,13 +68,24 @@ export async function POST(
         whatsappUrl: result.whatsappUrl,
         notifications: result.notifications,
       },
-      { status: 201 }
+      { status: 201 },
+      allowedOrigins
     );
   } catch (error) {
     if (error instanceof DomainError) {
-      return corsJson(request, { error: error.message }, { status: error.statusCode });
+      return corsJson(
+        request,
+        { error: error.message },
+        { status: error.statusCode },
+        allowedOrigins
+      );
     }
-    console.error("[POST /api/tenant/[slug]/bookings]", error);
-    return corsJson(request, { error: "Error interno procesando la reserva" }, { status: 500 });
+    console.error("[POST /api/tenant/[tenant]/bookings]", error);
+    return corsJson(
+      request,
+      { error: "Error interno procesando la reserva" },
+      { status: 500 },
+      allowedOrigins
+    );
   }
 }

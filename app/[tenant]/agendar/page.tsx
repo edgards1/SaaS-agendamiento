@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ tenant: string }>;
 }): Promise<Metadata> {
-  const { slug } = await params;
-  const bootstrap = await getTenantPublicBootstrap(slug);
+  const { tenant } = await params;
+  const bootstrap = await getTenantPublicBootstrap(tenant);
   if (!bootstrap) {
     return { title: "Negocio no encontrado" };
   }
@@ -25,12 +25,12 @@ export default async function TenantBookingPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ tenant: string }>;
   searchParams: Promise<{ service?: string }>;
 }) {
-  const { slug } = await params;
+  const { tenant } = await params;
   const sp = await searchParams;
-  const bootstrap = await getTenantPublicBootstrap(slug);
+  const bootstrap = await getTenantPublicBootstrap(tenant);
 
   if (!bootstrap) {
     notFound();
