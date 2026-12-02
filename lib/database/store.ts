@@ -225,7 +225,7 @@ export async function getTenantGoogleCredentials(
 
 export async function saveTenantGoogleCredentials(
   negocioId: string,
-  encryptedRefreshToken: string,
+  encryptedRefreshToken: string | null,
   calendarEmail: string | null
 ): Promise<void> {
   if (isMysqlMode()) {
@@ -245,7 +245,7 @@ export async function saveTenantGoogleCredentials(
     if (t) {
       t.googleRefreshToken = encryptedRefreshToken;
       t.googleCalendarEmail = calendarEmail;
-      t.googleConnected = true;
+      t.googleConnected = Boolean(encryptedRefreshToken);
     }
   });
 }
