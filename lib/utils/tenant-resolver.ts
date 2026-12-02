@@ -64,17 +64,15 @@ function getTenantDomainCandidates(tenant: TenantConfig): string[] {
   if (typeof extended.sitioWebUrl === "string" && extended.sitioWebUrl.trim()) {
     candidates.push(extended.sitioWebUrl);
   }
-  if (Array.isArray(extended.origenesPermitidos)) {
-    for (const item of extended.origenesPermitidos) {
+  const rawOrigins: unknown = extended.origenesPermitidos;
+  if (Array.isArray(rawOrigins)) {
+    for (const item of rawOrigins) {
       if (typeof item === "string" && item.trim()) {
         candidates.push(item);
       }
     }
-  } else if (
-    typeof extended.origenesPermitidos === "string" &&
-    extended.origenesPermitidos.trim()
-  ) {
-    for (const item of extended.origenesPermitidos.split(",")) {
+  } else if (typeof rawOrigins === "string" && rawOrigins.trim()) {
+    for (const item of rawOrigins.split(",")) {
       if (item.trim()) {
         candidates.push(item);
       }
