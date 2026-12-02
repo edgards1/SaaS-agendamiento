@@ -30,13 +30,63 @@ import type {
 import type { MinuteInterval } from "@/lib/engine/availability.engine";
 import { hhmmToMinutes } from "@/lib/utils/timezone";
 
+function parseJsonStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((item): item is string => typeof item === "string");
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizeOrigin(value: string): string {
+  return value.trim().toLowerCase().replace(/\/+$/, "");
+}
+
+function extractHost(value: string): string {
+  const cleaned = normalizeOrigin(value);
+  if (!cleaned) return "";
+  try {
+    if (cleaned.includes("://")) {
+      return new URL(cleaned).host.toLowerCase();
+    }
+    return new URL(`https://${cleaned}`).host.toLowerCase();
+  } catch {
+    return cleaned.replace(/^https?:\/\//, "").split("/")[0];
+  }
+}
+
+function mapLocalTenant(
+  tenant: TenantConfig & { googleRefreshToken: string | null }
+): TenantConfig {
+  const { googleRefreshToken, ...rest } = tenant;
+  return {
+    ...rest,
+    sitioWebUrl: rest.sitioWebUrl ?? null,
+    origenesPermitidos: parseJsonStringArray(rest.origenesPermitidos),
+    googleConnected: Boolean(googleRefreshToken),
+  };
+}
+
 function mapBusinessToTenantConfig(b: Business): TenantConfig {
   return {
     id: b.id,
     nombre: b.nombre,
     slug: b.slug,
     slugAgendamiento: b.slugAgendamiento,
-    dominioPersonalizado: b.dominioPersonalizado,
+    dominioPersonalizado: b.dominioPersonalizado ?? null,
+    sitioWebUrl: b.sitioWebUrl ?? null,
+    origenesPermitidos: parseJsonStringArray(b.origenesPermitidos),
     zonaHoraria: b.zonaHoraria,
     emailNotificaciones: b.emailNotificaciones,
     telefonoWhatsapp: b.telefonoWhatsapp,
@@ -64,7 +114,7 @@ function mapServiceModel(s: Service): ServiceDTO {
     porcentajeAnticipo: Number(s.porcentajeAnticipo),
     disponibleDomicilio: Boolean(s.disponibleDomicilio),
     disponibleEstudio: Boolean(s.disponibleEstudio),
-    incluye: Array.isArray(s.incluye) ? s.incluye : [],
+    incluye: parseJsonStringArray(s.incluye),
     activo: Boolean(s.activo),
     orden: Number(s.orden),
     redirigeWhatsapp: Boolean(s.redirigeWhatsapp),
@@ -82,7 +132,7 @@ function mapAppointmentModel(a: Appointment, client?: Client | null): Appointmen
     servicioPrecio: Number(a.servicioPrecio),
     servicioCategoria: a.servicioCategoria,
     servicioDuracionMinutos: Number(a.servicioDuracionMinutos),
-    complementos: Array.isArray(a.complementos) ? a.complementos : [],
+    complementos: parseJsonStringArray(a.complementos),
     tipoUbicacion: a.tipoUbicacion as LocationType,
     direccion: a.direccion,
     referencia: a.referencia,
@@ -122,10 +172,7 @@ export async function listTenants(): Promise<TenantConfig[]> {
     return rows.map(mapBusinessToTenantConfig);
   }
   const store = readLocalStore();
-  return store.tenants.map(({ googleRefreshToken, ...rest }) => ({
-    ...rest,
-    googleConnected: Boolean(googleRefreshToken),
-  }));
+  return store.tenants.map(mapLocalTenant);
 }
 
 export async function findTenantBySlug(slug: string): Promise<TenantConfig | null> {
@@ -146,9 +193,7 @@ export async function findTenantBySlug(slug: string): Promise<TenantConfig | nul
       t.slug.toLowerCase() === normalized ||
       t.slugAgendamiento.toLowerCase() === normalized
   );
-  if (!found) return null;
-  const { googleRefreshToken, ...rest } = found;
-  return { ...rest, googleConnected: Boolean(googleRefreshToken) };
+  return found ? mapLocalTenant(found) : null;
 }
 
 export async function findTenantById(id: string): Promise<TenantConfig | null> {
@@ -159,9 +204,45 @@ export async function findTenantById(id: string): Promise<TenantConfig | null> {
   }
   const store = readLocalStore();
   const found = store.tenants.find((t) => t.id === id);
-  if (!found) return null;
-  const { googleRefreshToken, ...rest } = found;
-  return { ...rest, googleConnected: Boolean(googleRefreshToken) };
+  return found ? mapLocalTenant(found) : null;
+}
+
+export async function findTenantByDomain(originOrHost: string): Promise<TenantConfig | null> {
+  const normInput = normalizeOrigin(originOrHost);
+  if (!normInput) return null;
+  const inputHost = extractHost(normInput);
+
+  const tenants = await listTenants();
+
+  // 1. Coincidencia directa por dominioPersonalizado
+  for (const tenant of tenants) {
+    if (!tenant.dominioPersonalizado) continue;
+    const normDomain = normalizeOrigin(tenant.dominioPersonalizado);
+    const domainHost = extractHost(tenant.dominioPersonalizado);
+    if (normDomain === normInput || (inputHost && domainHost === inputHost)) {
+      return tenant;
+    }
+  }
+
+  // 2. Coincidencia exacta por origen en origenesPermitidos
+  for (const tenant of tenants) {
+    const origins = parseJsonStringArray(tenant.origenesPermitidos);
+    if (origins.some((origin) => normalizeOrigin(origin) === normInput)) {
+      return tenant;
+    }
+  }
+
+  // 3. Coincidencia por host (incluyendo puerto si existe) en origenesPermitidos
+  if (inputHost) {
+    for (const tenant of tenants) {
+      const origins = parseJsonStringArray(tenant.origenesPermitidos);
+      if (origins.some((origin) => extractHost(origin) === inputHost)) {
+        return tenant;
+      }
+    }
+  }
+
+  return null;
 }
 
 export async function updateTenantConfig(
@@ -171,6 +252,9 @@ export async function updateTenantConfig(
       TenantConfig,
       | "nombre"
       | "slugAgendamiento"
+      | "dominioPersonalizado"
+      | "sitioWebUrl"
+      | "origenesPermitidos"
       | "emailNotificaciones"
       | "telefonoWhatsapp"
       | "ubicacionEstudio"
@@ -183,20 +267,23 @@ export async function updateTenantConfig(
     >
   >
 ): Promise<TenantConfig | null> {
+  const cleanPatch = Object.fromEntries(
+    Object.entries(patch).filter(([, v]) => v !== undefined)
+  ) as typeof patch;
+
   if (isMysqlMode()) {
     getDb();
     const b = await Business.findByPk(negocioId);
     if (!b) return null;
-    await b.update(patch);
+    await b.update(cleanPatch);
     return mapBusinessToTenantConfig(b);
   }
 
   return mutateLocalStore((store) => {
     const idx = store.tenants.findIndex((t) => t.id === negocioId);
     if (idx === -1) return null;
-    store.tenants[idx] = { ...store.tenants[idx], ...patch };
-    const { googleRefreshToken, ...rest } = store.tenants[idx];
-    return { ...rest, googleConnected: Boolean(googleRefreshToken) };
+    store.tenants[idx] = { ...store.tenants[idx], ...cleanPatch };
+    return mapLocalTenant(store.tenants[idx]);
   });
 }
 
@@ -225,7 +312,7 @@ export async function getTenantGoogleCredentials(
 
 export async function saveTenantGoogleCredentials(
   negocioId: string,
-  encryptedRefreshToken: string,
+  encryptedRefreshToken: string | null,
   calendarEmail: string | null
 ): Promise<void> {
   if (isMysqlMode()) {
@@ -245,7 +332,7 @@ export async function saveTenantGoogleCredentials(
     if (t) {
       t.googleRefreshToken = encryptedRefreshToken;
       t.googleCalendarEmail = calendarEmail;
-      t.googleConnected = true;
+      t.googleConnected = Boolean(encryptedRefreshToken);
     }
   });
 }
@@ -839,6 +926,7 @@ export async function createAppointmentWithClient(
       servicioNombre: input.servicioNombre,
       servicioPrecio: input.servicioPrecio,
       servicioCategoria: input.servicioCategoria,
+      servicioDuracion: `${input.servicioDuracionMinutos} min`,
       servicioDuracionMinutos: input.servicioDuracionMinutos,
       complementos: input.complementos,
       tipoUbicacion: input.tipoUbicacion,

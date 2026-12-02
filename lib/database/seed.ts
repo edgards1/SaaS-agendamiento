@@ -31,6 +31,8 @@ async function runSeed() {
         slug: tenant.slug,
         slugAgendamiento: tenant.slugAgendamiento,
         dominioPersonalizado: tenant.dominioPersonalizado,
+        sitioWebUrl: tenant.sitioWebUrl,
+        origenesPermitidos: tenant.origenesPermitidos,
         zonaHoraria: tenant.zonaHoraria,
         emailNotificaciones: tenant.emailNotificaciones,
         telefonoWhatsapp: tenant.telefonoWhatsapp,

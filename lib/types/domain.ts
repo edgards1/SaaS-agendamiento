@@ -17,6 +17,8 @@ export interface TenantConfig {
   slug: string;
   slugAgendamiento: string;
   dominioPersonalizado: string | null;
+  sitioWebUrl: string | null;
+  origenesPermitidos: string[];
   zonaHoraria: string;
   emailNotificaciones: string;
   telefonoWhatsapp: string;
